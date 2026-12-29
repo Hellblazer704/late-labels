@@ -181,6 +181,28 @@ def delay_change(tri: Triangle, window: int) -> str | None:
     return None
 
 
+def second_opinion(rows: list[Row], simple: np.ndarray, steps: int) -> str | None:
+    """Say so when carrying the past rate forward gives a clearly different answer.
+
+    Fewer labels than usual can mean fewer frauds or slower labels. Label times alone
+    cannot tell the two apart, and the two methods lean opposite ways.
+    """
+    young = [r for r in rows if r.metric == "rate" and r.index < max(1, steps / 2)]
+    out = [r for r in young if not r.low <= simple[r.index] <= r.high]
+    if not young or len(out) < len(young) / 2:
+        return None
+    r = young[0]
+    if abs(r.estimate - simple[r.index]) < 0.2 * max(r.estimate, simple[r.index]):
+        return None  # outside the range but not by enough to act on
+    side = "lower" if r.estimate < simple[r.index] else "higher"
+    return (
+        f"Recent labels point {side} than past periods do: {100 * r.estimate:.2f}% here for the "
+        f"newest period, {100 * simple[r.index]:.2f}% if the usual rate still holds. Either the "
+        "rate moved or labels are arriving at another speed. Label times cannot tell which, so "
+        "check the label feed."
+    )
+
+
 def _point(tri: Triangle, curve: Curve, method: str) -> np.ndarray:
     """Final counts by the simple methods we compare against."""
     n, now, h = tri.n, tri.now(), tri.horizon
@@ -282,29 +304,34 @@ def estimate(
     tail = (1 - settings.coverage) / 2
     rows = []
     for metric, (n, s, raw, draws) in out.items():
-        for c in np.flatnonzero(n_all > 0):
-            v = draws[:, c][np.isfinite(draws[:, c])]
+        for k in np.flatnonzero(n_all > 0):
+            v = draws[:, k][np.isfinite(draws[:, k])]
             low, mid, high = np.quantile(v, [tail, 0.5, 1 - tail]) if len(v) else (np.nan,) * 3
-            mature = c >= h
+            mature = k >= h
             if mature:
-                low = mid = high = raw[c]
-            end = as_of - int(c) * period
+                low = mid = high = raw[k]
+            end = as_of - int(k) * period
             rows.append(
                 Row(
                     metric,
-                    int(c),
+                    int(k),
                     end - period,
                     end,
-                    int(n[c]),
-                    int(s[c]),
-                    float(raw[c]),
+                    int(n[k]),
+                    int(s[k]),
+                    float(raw[k]),
                     float(mid),
                     float(low),
                     float(high),
                     bool(mature),
-                    float(arrived[c]),
+                    float(arrived[k]),
                 )
             )
+    if method == "level":
+        counts = sum(_point(t, fit_curve(t, window), "blend") for t in groups.values())
+        differs = second_opinion(rows, _divide(np.asarray(counts), n_all), h)
+        if differs:
+            warnings.append(differs)
     return Result(as_of, settings, rows, curve, warnings)
 
 

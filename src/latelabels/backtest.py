@@ -50,7 +50,7 @@ def finals(
     size = int(c.max()) + 1
     n = np.bincount(c, minlength=size)
     pos = np.bincount(c[hit], minlength=size)
-    out = {("rate", k): pos[k] / n[k] for k in range(size) if n[k]}
+    out: dict[tuple[str, int], float] = {("rate", k): pos[k] / n[k] for k in range(size) if n[k]}
     if settings.threshold is not None and known.score is not None:
         flag = known.score >= settings.threshold
         nf = np.bincount(c[flag], minlength=size)
@@ -125,7 +125,9 @@ def stretch(table: pd.DataFrame, settings: Settings) -> dict[tuple[str, bool], f
     """
     out = {}
     level = table[(table.method == "level") & table.final.notna() & table.estimate.notna()]
-    for (metric, young), t in level.groupby(["metric", _young(level["index"], settings)]):
+    for (metric, young), t in level.groupby(
+        ["metric", _young(level["index"].to_numpy(), settings)]
+    ):
         n = t.events.to_numpy(float)
         mid, low, high, final = (
             _logit(t[c].to_numpy(float), n) for c in ("estimate", "low", "high", "final")

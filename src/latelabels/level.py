@@ -20,6 +20,7 @@ DRIFTS = (0.01, 0.03, 0.06, 0.1, 0.2, 0.4, 0.8)
 NOISES = (0.0, 0.05, 0.1, 0.2, 0.4)
 GRID = 301
 NODES = 31
+JUMP = 1e-6  # chance per period of a jump to any rate; keeps the posterior from emptying
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ def _filter(like: np.ndarray, drift: np.ndarray, noise: np.ndarray) -> tuple[np.
     evidence = 0.0
     for c, l_c in enumerate(like):
         if c:
-            level = level @ drift
+            level = (1 - JUMP) * (level @ drift) + JUMP / len(level)
         prior[c] = level @ noise
         level = level * (noise @ l_c)
         total = level.sum()

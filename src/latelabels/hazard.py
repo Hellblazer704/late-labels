@@ -61,8 +61,8 @@ def _cells(events: Events, as_of: int, settings: Settings):
     step = gap // unit
     seen = np.bincount(where[has], minlength=len(cells)).astype(np.float32)
     full = has & (step < age)
-    y = np.bincount(where[full] * steps + step[full], minlength=len(cells) * steps)
-    y = y.reshape(len(cells), steps).astype(np.float32)
+    flat = np.bincount(where[full] * steps + step[full], minlength=len(cells) * steps)
+    y = flat.reshape(len(cells), steps).astype(np.float32)
     middle = np.array(
         [score[bins == b].mean() if (bins == b).any() else 0.0 for b in range(len(edges) + 1)]
     )
@@ -136,9 +136,9 @@ def predict(events: Events, as_of: int, settings: Settings, epochs: int = 300) -
         opt.step()
     with torch.no_grad():
         logit, _, arrived = parts()
-        p = torch.sigmoid(logit).numpy().astype(float)
+        ever = torch.sigmoid(logit).numpy().astype(float)
         a = arrived.numpy().astype(float)
-    late = p * (1 - a) / np.maximum(1 - p * a, 1e-9)
+    late = ever * (1 - a) / np.maximum(1 - ever * a, 1e-9)
     final = seen + np.maximum(n - seen, 0) * late
     periods = settings.spans()[2]
     groups = {"all": np.ones(len(cells), dtype=bool)}
@@ -149,6 +149,8 @@ def predict(events: Events, as_of: int, settings: Settings, epochs: int = 300) -
     for name, m in groups.items():
         size = np.bincount(cells[m, 0], weights=n[m], minlength=periods)
         with np.errstate(invalid="ignore", divide="ignore"):
-            out.usual[name] = np.bincount(cells[m, 0], weights=(n * p)[m], minlength=periods) / size
+            out.usual[name] = (
+                np.bincount(cells[m, 0], weights=(n * ever)[m], minlength=periods) / size
+            )
         out.final[name] = np.bincount(cells[m, 0], weights=final[m], minlength=periods)
     return out

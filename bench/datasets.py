@@ -100,7 +100,9 @@ def loans(root: Path, part: str) -> Case:
     else:  # judge only periods approved from 2018 on; earlier ones serve as history
         keep = ok
         as_ofs = [_day("2019-01-01") + k * 90 * DAY for k in range(17)]
-    return Case(f"loans-{part}", Events(event[keep], label[keep], score[keep]), settings, as_ofs, now)
+    return Case(
+        f"loans-{part}", Events(event[keep], label[keep], score[keep]), settings, as_ofs, now
+    )
 
 
 def requests(root: Path, year: int) -> Case:
