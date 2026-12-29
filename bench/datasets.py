@@ -100,18 +100,20 @@ def loans(root: Path, part: str) -> Case:
     else:  # judge only periods approved from 2018 on; earlier ones serve as history
         keep = ok
         as_ofs = [_day("2019-01-01") + k * 90 * DAY for k in range(17)]
-    return Case(f"loans-{part}", Events(event, label, score).take(keep), settings, as_ofs, now)
+    return Case(f"loans-{part}", Events(event[keep], label[keep], score[keep]), settings, as_ofs, now)
 
 
 def requests(root: Path, year: int) -> Case:
     """Los Angeles service requests. Label: closed within 28 days. Score: a model fitted on
     requests from January and February."""
-    path = fetch(
-        HF + f"edwinjue/311-data-{year}/resolve/main/{year}.parquet", root / f"la{year}.parquet"
-    )
-    d = pd.read_parquet(
-        path, columns=["CreatedDate", "ClosedDate", "RequestType", "RequestSource", "Owner"]
-    )
+    columns = ["CreatedDate", "ClosedDate", "RequestType", "RequestSource", "Owner"]
+    url = HF + f"edwinjue/311-data-{year}/resolve/main/{year}"
+    if year == 2020:  # published as CSV only
+        d = pd.read_csv(fetch(f"{url}.csv", root / f"la{year}.csv"), usecols=columns)
+        for name in ("CreatedDate", "ClosedDate"):
+            d[name] = pd.to_datetime(d[name])
+    else:
+        d = pd.read_parquet(fetch(f"{url}.parquet", root / f"la{year}.parquet"), columns=columns)
     event, label = _seconds(d.CreatedDate), _seconds(d.ClosedDate)
     ok = (event != NO_LABEL) & ((label == NO_LABEL) | (label >= event))
     y = _within(event, label, 28 * DAY)
@@ -128,7 +130,7 @@ def requests(root: Path, year: int) -> Case:
     as_ofs = [_day(f"{year}-04-15") + k * 14 * DAY for k in range(16)]
     return Case(
         f"requests-{year}",
-        Events(event, label, score).take(ok),
+        Events(event[ok], label[ok], score[ok]),
         settings,
         as_ofs,
         _day(f"{year + 1}-01-01"),
@@ -164,7 +166,7 @@ def ads(root: Path) -> Case:
     keep = ok & (event >= 3 * DAY)
     return Case(
         "ads",
-        Events(event, label, score).take(keep),
+        Events(event[keep], label[keep], score[keep]),
         settings,
         [k * DAY for k in range(14, 31)],
         61 * DAY,

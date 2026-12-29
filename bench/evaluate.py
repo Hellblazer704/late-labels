@@ -36,11 +36,13 @@ def one_date(as_of: int) -> pd.DataFrame:
     return table
 
 
-def main(part: str, root: Path) -> None:
+def main(part: str, root: Path, only: str = "") -> None:
     global _case
     out = Path(__file__).parent / "results"
     out.mkdir(exist_ok=True)
     for load, *args in CASES[part]:
+        if only and load.__name__ != only:
+            continue
         _case = load(root, *args)
         with ProcessPoolExecutor(os.cpu_count()) as pool:  # workers inherit the loaded case
             table = pd.concat(pool.map(one_date, _case.as_ofs), ignore_index=True)
@@ -58,4 +60,4 @@ if __name__ == "__main__":
     import torch
 
     torch.set_num_threads(1)
-    main(sys.argv[1], Path(sys.argv[2] if len(sys.argv) > 2 else "data"))
+    main(sys.argv[1], Path(sys.argv[2] if len(sys.argv) > 2 else "data"), *sys.argv[3:4])
