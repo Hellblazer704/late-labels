@@ -13,6 +13,11 @@ START = int(np.datetime64("2025-01-06", "s").astype(np.int64))
 SETTINGS = Settings("60d", "7d", threshold=0.4)
 
 
+def exact(result):
+    """Every digit of every row, with "no value" equal to itself."""
+    return [repr(row) for row in result.rows]
+
+
 @pytest.fixture(scope="module")
 def events():
     return from_frame(demo.make(days=260, per_day=800), score="score", segment="segment")
@@ -22,7 +27,8 @@ def events():
 def test_model_methods_do_not_see_the_future(events, method):
     as_of = START + 190 * DAY
     full = estimate(events, as_of, SETTINGS, method)
-    assert full.rows == estimate(events.known_at(as_of), as_of, SETTINGS, method).rows
+    cut = estimate(events.known_at(as_of), as_of, SETTINGS, method)
+    assert exact(full) == exact(cut)
 
 
 @pytest.mark.parametrize("method", MODEL_METHODS)

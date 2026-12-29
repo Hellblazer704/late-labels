@@ -12,6 +12,11 @@ DAY = 86400
 START = int(np.datetime64("2025-01-06", "s").astype(np.int64))
 
 
+def exact(result):
+    """Every digit of every row, with "no value" equal to itself."""
+    return [repr(row) for row in result.rows]
+
+
 @pytest.fixture(scope="module")
 def frame():
     return demo.make()
@@ -39,13 +44,14 @@ def test_the_future_cannot_change_an_estimate(events, method):
     label[blank] = np.maximum(events.event[blank], as_of) + 5
     changed = Events(events.event, label, events.score, events.segment)
     for other in (cut, changed):
-        assert estimate(other, as_of, SETTINGS, method).rows == whole.rows
+        assert exact(estimate(other, as_of, SETTINGS, method)) == exact(whole)
 
 
 def test_calibration_uses_only_the_past(events):
     as_of = START + 350 * DAY
     s = Settings("60d", "7d")
-    assert calibrated(events, as_of, s).rows == calibrated(events.known_at(as_of), as_of, s).rows
+    cut = calibrated(events.known_at(as_of), as_of, s)
+    assert exact(calibrated(events, as_of, s)) == exact(cut)
 
 
 def test_triangle_matches_counting_by_hand(events):
