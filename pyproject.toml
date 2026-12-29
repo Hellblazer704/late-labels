@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "late-labels"
+version = "0.1.0"
+description = "Estimate what recent fraud rate, precision and recall will become once the late labels have arrived."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Srisailesh" }]
+keywords = ["fraud", "chargeback", "delayed labels", "nowcasting", "model monitoring", "mlops"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.26", "pandas>=2.1", "pyarrow>=14"]
+
+[project.optional-dependencies]
+model = ["torch>=2.2"]
+serve = ["fastapi>=0.110", "uvicorn>=0.29"]
+bench = ["scikit-learn>=1.4", "matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pandas-stubs", "httpx>=0.27", "fastapi>=0.110", "uvicorn>=0.29"]
+
+[project.scripts]
+late-labels = "latelabels.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/latelabels"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "docs"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "NPY", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+packages = ["latelabels"]
+ignore_missing_imports = true
+check_untyped_defs = true
