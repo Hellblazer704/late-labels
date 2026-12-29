@@ -146,7 +146,7 @@ def test_warns_when_the_label_feed_stops(frame):
     f = frame.copy()
     f.loc[f.label_time >= pd.Timestamp("2025-10-01"), "label_time"] = pd.NaT
     result = estimate(from_frame(f), START + 300 * DAY, Settings("90d", "7d"))
-    assert any("fewer than usual" in w for w in result.warnings)
+    assert any("No label has arrived in the last" in w for w in result.warnings)
 
 
 def test_refusals():

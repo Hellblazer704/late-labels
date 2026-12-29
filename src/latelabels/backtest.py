@@ -26,12 +26,33 @@ COLUMNS = [
 ]
 
 
+def _newest(times: np.ndarray, unit: int, what: str) -> int:
+    """The latest time, refusing a few stray dates far after all the others.
+
+    One bad date would move the as-of date, and every recent label would look missing.
+    """
+    times = np.sort(times)
+    few = max(1, len(times) // 1000)
+    gaps = np.diff(times)
+    if len(gaps) >= 20:
+        tail = gaps[-few:]
+        k = int(np.argmax(tail))
+        if tail[k] > max(7 * unit, 20 * float(np.median(gaps)), 3 * int(gaps[:-few].max())):
+            stray = len(tail) - k
+            before, last = (np.datetime64(int(times[i]), "s") for i in (-stray - 1, -1))
+            raise InputError(
+                f"{stray} {what} dated long after all the others (up to {last}, the rest end "
+                f"at {before}); fix the dates or give an as-of date"
+            )
+    return int(times[-1])
+
+
 def last_complete(events: Events, unit: int) -> int:
     """End of the last whole unit covered by the data."""
-    newest = int(events.event.max())
+    newest = _newest(events.event, unit, "event time(s)")
     arrived = events.label[events.label != NO_LABEL]
     if len(arrived):
-        newest = max(newest, int(arrived.max()))
+        newest = max(newest, _newest(arrived, unit, "label time(s)"))
     return (newest + 1) // unit * unit
 
 
@@ -175,7 +196,8 @@ def summary(
     t = table.dropna(subset=["final"]).copy()
     t["miss"] = (t.estimate - t.final).abs()
     t["relative"] = t.miss / t.final.where(t.final > 0)
-    t["covered"] = (t.low <= t.final) & (t.final <= t.high)
+    held = (t.low <= t.final) & (t.final <= t.high)
+    t["covered"] = held.astype(float).where(t.low.notna())
     t["arrived_band"] = pd.cut(t.arrived.clip(0, 1), list(bins), include_lowest=True).astype(str)
     keys = ["metric", "method", "arrived_band"]
     return (

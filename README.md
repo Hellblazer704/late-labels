@@ -122,7 +122,9 @@ It listens on 127.0.0.1 and has no login. Put it behind your own proxy.
 **None of this is payment fraud.** We found no public fraud data that records when each label arrived.
 We used three public datasets with real delays, stood at 16 or 17 past dates in each, and compared
 with what finally arrived. The method was chosen on other data (loans up to 2017, city requests of
-2023) and frozen before these were scored.
+2023) and frozen before these were scored. The scoring exposed a numerical fault. We fixed it and
+scored again, and the table shows the second run. No average of the default method moved by more than
+0.07 points.
 
 Mean miss (worst miss) in percentage points, for periods in the **first half** of the horizon:
 
@@ -147,15 +149,26 @@ second half of the horizon and for the PyTorch methods, which were no better ove
 
 ![Loan charge-off rate seen in March 2022: the estimate stays far below what it became](docs/loans.png)
 
-In 2020 and 2021 the US government [made payments on these loans](https://www.sba.gov/funding-programs/loans/covid-19-relief-options/sba-debt-relief),
-and few were charged off. The tool took that for a lower loss rate. Losses then rose far past
-anything in its history. The simple blend, which trusts recent labels less, was better here, and our
-ranges were much too narrow.
+It went wrong twice, in opposite directions.
 
-This is a limit of the data, not only of the method. **Fewer labels can mean less fraud or slower
-labels, and label times alone cannot tell you which.** After seeing this we added a warning for when
+**Too high in 2019.** At the four dates in 2019 before the payment relief, all 21 estimates for young
+loans were too high: 3.2% on average against 2.0% in the end. The mean miss was 1.24 points, against
+0.19 for the simple blend, and the range held 2 of 21 times. Early charge-offs were running ahead of the
+usual pace, and the tool read that as a higher loss rate. The relief that came later may also have
+lowered some of those final figures.
+
+**Too low from 2020.** In 2020 and 2021 the US government [made payments on these loans](https://www.sba.gov/funding-programs/loans/covid-19-relief-options/sba-debt-relief),
+and few were charged off. The tool took that for a lower loss rate. Losses then rose far past
+anything in its history. The simple blend, which trusts recent labels less, was better in both stretches,
+and our ranges were much too narrow.
+
+Part of this is a limit of the data. **Fewer labels can mean less fraud or slower labels, more can
+mean more fraud or faster labels, and label times alone cannot tell you which.** After seeing this we added a warning for when
 the two methods disagree clearly. It changes no estimate. It fires on 11 of the 17 loan dates and on
-none of the 33 others. If your label feed was paused, use `--method blend` until it has caught up.
+none of the 33 others. It is a reason to check the label feed, not to switch method.
+
+**If your label feed was paused,** recent figures will be far too low. The tool says so when nothing at
+all has arrived for an unusual time, and names the date to use with `--as-of`: the day the feed stopped.
 
 **Speed:** 0.64 s for one estimate on 5.4 million events and 5.7 s with the ranges checked against
 the past (median of 5; 4 virtual cores of an Intel Xeon at 2.1 GHz, 16 GB, Python 3.12, NumPy 2.6).

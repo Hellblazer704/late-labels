@@ -36,13 +36,17 @@ Everything was chosen on older data, frozen, and then scored once on data kept a
 sets went well. On US small-business loans it did badly: 80% ranges held for the rate about half the
 time.
 
-In 2020 and 2021 the government made payments on those loans. Charge-offs nearly stopped, and the tool read
+It was wrong in both directions. At four dates in 2019, all 21 estimates for young loans came out too
+high, 3.2% on average against 2.0% in the end, because charge-offs were arriving ahead of the usual
+pace. The relief described next may have lowered some of those final figures too.
+
+Then, in 2020 and 2021, the government made payments on those loans. Charge-offs nearly stopped, and the tool read
 that as a safer book. In March 2022 it put the newest quarter at 0.7%. It ended at 3.7%.
 
 No cleverer curve fixes this. If half as many chargebacks arrive this month, there may be half as much
 fraud, or the processor may have a backlog. The label times look the same. A method has to lean one way,
 ours leans towards "the rate fell", and the simple blend leans towards "nothing changed". On the loans
-the blend was better.
+the blend was better in both stretches.
 
 So the tool now computes both and says when they disagree clearly, because someone who can call the
 payments team can settle in a minute what the data cannot. That warning was added after seeing the

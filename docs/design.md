@@ -59,8 +59,16 @@ never made narrower.
 
 - **Schedule:** the last four periods of arrivals against the periods before them, judged by how
   much that comparison varied at earlier dates.
+- **Feed stopped:** no label for at least twice the longest quiet spell of the last two horizons,
+  where ten or more would be usual. It names the date to use as the as-of date instead.
 - **Second opinion:** the simple blend is outside the range for at least half the young periods and
   differs by a fifth or more for the newest.
+
+## Dates that cannot be right
+
+The as-of date defaults to the end of the data, so one stray future date would make every recent label
+look missing. If at most one in a thousand dates sit after a gap far longer than any before it, the
+tool refuses and names them. An `--as-of` date after the end of the data gets a warning.
 
 ## PyTorch model (`hazard.py`, optional)
 

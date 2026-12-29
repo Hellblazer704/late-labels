@@ -40,14 +40,18 @@ def format_duration(seconds: int) -> str:
 
 def to_epoch(values: pd.Series, name: str, *, allow_missing: bool) -> np.ndarray:
     """Seconds since 1970 (UTC). Missing values become NO_LABEL."""
-    if pd.api.types.is_numeric_dtype(values):
+    blank = values.isna()
+    if pd.api.types.is_numeric_dtype(values) and not blank.all():
         raise InputError(
             f"column {name!r} holds plain numbers; convert it to dates first "
             "(for epoch seconds: pd.to_datetime(col, unit='s'))"
         )
-    blank = values.isna()
     if values.dtype == object or pd.api.types.is_string_dtype(values):
         blank = blank | (values.astype("string").str.strip() == "").fillna(True)
+    if blank.all():
+        if not allow_missing:
+            raise InputError(f"column {name!r} is empty")
+        return np.full(len(values), NO_LABEL, dtype=np.int64)
     parsed = (
         pd.to_datetime(values.where(~blank), utc=True, errors="coerce", format="ISO8601")
         if not pd.api.types.is_datetime64_any_dtype(values)

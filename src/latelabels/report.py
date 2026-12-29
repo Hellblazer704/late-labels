@@ -31,6 +31,12 @@ def _pct(x: float) -> str:
     return f"{100 * x:.{digits}f}%"
 
 
+def _span(r: Row) -> str:
+    if r.mature:
+        return "final"
+    return f"{_pct(r.low)} to {_pct(r.high)}" if math.isfinite(r.low) else "no range"
+
+
 def _clean(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
@@ -47,7 +53,7 @@ def text(result: Result, periods: int | None = None) -> str:
         lines += ["", metric.upper()]
         lines.append(f"{'period from':<17}{'so far':>9}{'will be':>9}  {pct:<17}{'arrived':>8}")
         for r in rows:
-            span = "final" if r.mature else f"{_pct(r.low)} to {_pct(r.high)}"
+            span = _span(r)
             lines.append(
                 f"{_day(r.start, period):<17}{_pct(r.raw):>9}{_pct(r.estimate):>9}  {span:<17}"
                 f"{100 * r.arrived:>7.0f}%"
@@ -176,9 +182,8 @@ def _chart(rows: list[Row], period: int, coverage: float) -> str:
     if not rows:
         return "<p>No figures for this metric.</p>"
     width, height, left, right, up, down = 860, 260, 52, 84, 12, 28
-    top = 1.08 * max(
-        max(r.high for r in rows), max((r.raw for r in rows if r.raw == r.raw), default=0), 1e-6
-    )
+    highest = [r.high if math.isfinite(r.high) else r.estimate for r in rows]
+    top = 1.08 * max(*highest, *(r.raw for r in rows if math.isfinite(r.raw)), 1e-6)
     top = min(top, 1.0) if top > 1 else top
 
     def x(i: int) -> float:
@@ -190,8 +195,9 @@ def _chart(rows: list[Row], period: int, coverage: float) -> str:
     def path(points: list[tuple[float, float]]) -> str:
         return "M" + "L".join(f"{a:.1f},{b:.1f}" for a, b in points)
 
-    band = [(x(i), y(r.high)) for i, r in enumerate(rows)]
-    band += [(x(i), y(r.low)) for i, r in reversed(list(enumerate(rows)))]
+    ranged = all(math.isfinite(r.low) for r in rows)
+    band = [(x(i), y(r.high)) for i, r in enumerate(rows)] if ranged else []
+    band += [(x(i), y(r.low)) for i, r in reversed(list(enumerate(rows)))] if ranged else []
     est = [(x(i), y(r.estimate)) for i, r in enumerate(rows)]
     raw = [(x(i), y(r.raw)) for i, r in enumerate(rows) if math.isfinite(r.raw)]
     parts = []
@@ -207,7 +213,8 @@ def _chart(rows: list[Row], period: int, coverage: float) -> str:
             f"{_day(rows[i].start, period)}</text>"
         )
     parts.append('<line class="hair" y1="12" y2="232" stroke="var(--soft)" style="display:none"/>')
-    parts.append(f'<path d="{path(band)}Z" fill="var(--est)" opacity=".18"/>')
+    if ranged:
+        parts.append(f'<path d="{path(band)}Z" fill="var(--est)" opacity=".18"/>')
     if raw:
         parts.append(f'<path d="{path(raw)}" fill="none" stroke="var(--raw)" stroke-width="2"/>')
     parts.append(f'<path d="{path(est)}" fill="none" stroke="var(--est)" stroke-width="2"/>')
@@ -216,7 +223,7 @@ def _chart(rows: list[Row], period: int, coverage: float) -> str:
         parts.append(f'<text x="{est[-1][0] + 8:.1f}" y="{est[-1][1] + 4:.1f}">will be</text>')
     data = []
     for i, r in enumerate(rows):
-        span = "final" if r.mature else f"range {_pct(r.low)} to {_pct(r.high)}"
+        span = _span(r)
         data.append(
             {
                 "x": round(x(i), 1),
@@ -227,8 +234,9 @@ def _chart(rows: list[Row], period: int, coverage: float) -> str:
         )
     key = (
         '<div class="key"><span><i style="border-color:var(--raw)"></i>so far</span>'
-        '<span><i style="border-color:var(--est)"></i>estimate of the final figure, with its '
-        f"{round(100 * coverage)}% range</span></div>"
+        '<span><i style="border-color:var(--est)"></i>estimate of the final figure'
+        + (f", with its {round(100 * coverage)}% range" if ranged else " (no range)")
+        + "</span></div>"
     )
     return (
         f'{key}<svg viewBox="0 0 {width} {height}" tabindex="0" role="img" '
@@ -241,7 +249,7 @@ def _table(rows: list[Row], period: int) -> str:
     body = "".join(
         f"<tr><td>{_day(r.start, period)}</td><td>{r.events:,}</td><td>{_pct(r.raw)}</td>"
         f"<td>{_pct(r.estimate)}</td>"
-        f"<td>{'final' if r.mature else _pct(r.low) + ' to ' + _pct(r.high)}</td>"
+        f"<td>{_span(r)}</td>"
         f"<td>{100 * r.arrived:.0f}%</td></tr>"
         for r in rows
     )

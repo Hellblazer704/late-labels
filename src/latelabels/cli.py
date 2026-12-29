@@ -14,7 +14,7 @@ from . import __version__, demo, report
 from .backtest import dates, last_complete, run, summary
 from .estimate import METHODS, MODEL_METHODS, Settings, estimate
 from .segments import by_segment
-from .table import Events, InputError, read
+from .table import NO_LABEL, Events, InputError, read
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -96,12 +96,25 @@ def _report(a: argparse.Namespace) -> None:
     settings = _settings(a)
     events = _read(a, a.file, a.segment)
     as_of = _date(a.as_of) if a.as_of else _newest(events, settings)
+    known = events.label[events.label != NO_LABEL]
+    ends = max([int(events.event.max()), int(known.max(initial=0))])
+    past = (as_of - ends) // 86400
     if a.method == "level":
         results = by_segment(events, as_of, settings, check=not a.no_check)
     else:
         if a.segment:
             raise InputError("--segment works with the default method only")
         results = {"all events": estimate(events, as_of, settings, a.method)}
+        if a.method == "level+score":
+            results["all events"].warnings.append(
+                "The ranges of this method are not checked against the past."
+            )
+    if past >= 1:
+        next(iter(results.values())).warnings.insert(
+            0,
+            f"The as-of date is {past} days after the last date in the data, so labels that are "
+            "simply not in the file look late.",
+        )
     for name, result in results.items():
         if len(results) > 1:
             print(f"\n=== {name} ===")

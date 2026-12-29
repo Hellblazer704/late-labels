@@ -172,13 +172,39 @@ def delay_change(tri: Triangle, window: int) -> str | None:
         spread = 1.4826 * np.median(np.abs(past - middle))
         if abs(gaps[0] - middle) < 4 * max(spread, 1 / np.sqrt(usual), 0.02):
             continue
-        side = "more" if new > usual else "fewer"
+        side, risk = (
+            ("more", "recent estimates may be off in either direction")
+            if new > usual
+            else ("fewer", "if labels are slower or held up, recent estimates may be far too low")
+        )
         return (
             f"{new:.0f} labels arrived over the last {RECENT} periods where earlier periods "
             f"suggest about {usual:.0f}: {side} than usual. The delay or the label feed may have "
-            "changed, and recent estimates still lean on the old pattern."
+            f"changed; {risk}."
         )
     return None
+
+
+def feed_stopped(events: Events, as_of: int, settings: Settings) -> str | None:
+    """Has nothing arrived for longer than chance and the usual quiet spells explain?"""
+    horizon, _ = settings.seconds()
+    times = np.sort(events.label[events.label < as_of])
+    times = times[times >= as_of - 2 * horizon]
+    if len(times) < 20:
+        return None
+    last = int(times[-1])
+    silent = as_of - last
+    missing = silent * len(times) / max(1, last - int(times[0]))
+    if missing < 10 or silent < 2 * int(np.diff(times).max()):
+        return None
+    day = 86400
+    resume = min(as_of, -(-(last + 1) // day) * day)
+    date = np.datetime64(resume, "s").astype("datetime64[D]")
+    return (
+        f"No label has arrived in the last {silent / day:.1f} days, where about {missing:.0f} "
+        "would be usual. If the label feed is paused, the figures here may be far too low: "
+        f"set the as-of date to {date}, when it stopped, and read those instead."
+    )
 
 
 def second_opinion(rows: list[Row], simple: np.ndarray, steps: int) -> str | None:
@@ -268,7 +294,11 @@ def estimate(
     base = sum(list(lent.values())[1:], next(iter(lent.values())))
     warnings = check_history(base)
     curve = fit_curve(base, window)
-    changed = delay_change(base, window)
+    source = curve_events if curve_events is not None else events
+    stopped = feed_stopped(source, as_of, settings)
+    if stopped:
+        warnings.append(stopped)
+    changed = None if stopped else delay_change(base, window)
     if changed:
         warnings.append(changed)
 
@@ -307,6 +337,8 @@ def estimate(
         for k in np.flatnonzero(n_all > 0):
             v = draws[:, k][np.isfinite(draws[:, k])]
             low, mid, high = np.quantile(v, [tail, 0.5, 1 - tail]) if len(v) else (np.nan,) * 3
+            if len(draws) == 1:
+                low = high = np.nan  # a single number, so there is no range to show
             mature = k >= h
             if mature:
                 low = mid = high = raw[k]
